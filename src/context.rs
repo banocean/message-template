@@ -11,7 +11,7 @@ pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 pub type AsyncFn = Box<dyn Fn(Vec<Value>) -> BoxFuture<Result<Value, String>> + Send + Sync>;
 
 pub enum FunctionDefinition {
-    Sync(Box<dyn Fn(Vec<Value>) -> Result<Value, String>>),
+    Sync(Box<dyn Fn(Vec<Value>) -> Result<Value, String> + Send + Sync>),
     Async(AsyncFn),
 }
 
@@ -42,7 +42,7 @@ impl<'a> Context<'a> {
     pub fn register_function(
         &mut self,
         name: impl Into<String>,
-        function: impl Fn(Vec<Value>) -> Result<Value, String> + 'static,
+        function: impl Fn(Vec<Value>) -> Result<Value, String> + Send + Sync + 'static,
     ) {
         self.calls
             .insert(name.into(), FunctionDefinition::Sync(Box::new(function)));
