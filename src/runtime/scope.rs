@@ -1,8 +1,49 @@
 use crate::parser::ast::{Expression, ProgramFlow, Scope, Statement};
-use crate::runtime::expression::{evaluate_expression, value_to_bool, Data};
+use crate::runtime::expression::{evaluate_expression, value_to_bool};
 use crate::runtime::value::Value;
 use crate::Context;
 use std::collections::HashMap;
+
+#[derive(Debug)]
+pub(crate) struct Environment {
+    scopes: Vec<HashMap<String, Value>>,
+}
+
+impl Default for Environment {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Environment {
+    pub(crate) fn new() -> Self {
+        Self {
+            scopes: vec![HashMap::new()],
+        }
+    }
+
+    pub(crate) fn push_scope(&mut self) {
+        self.scopes.push(HashMap::new());
+    }
+
+    pub(crate) fn pop_scope(&mut self) {
+        self.scopes.pop();
+    }
+
+    pub(crate) fn insert(&mut self, name: String, value: Value) {
+        if let Some(current) = self.scopes.last_mut() {
+            current.insert(name, value);
+        } else {
+            let mut scope = HashMap::new();
+            scope.insert(name, value);
+            self.scopes.push(scope);
+        }
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<&Value> {
+        self.scopes.iter().rev().find_map(|scope| scope.get(name))
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum ScopeExecutionResult {
@@ -14,10 +55,21 @@ pub(crate) enum ScopeExecutionResult {
     Continue,
 }
 
+async fn execute_child_scope<'a>(
+    scope: &Scope<'a>,
+    context: &Context<'a>,
+    environment: &mut Environment,
+) -> Result<ScopeExecutionResult, String> {
+    environment.push_scope();
+    let result = Box::pin(execute_scope(scope, context, environment)).await;
+    environment.pop_scope();
+    result
+}
+
 pub(crate) async fn execute_scope<'a>(
-    scope: &'a Scope<'a>,
-    context: &'a Context<'a>,
-    environment: &'a mut HashMap<String, Value>,
+    scope: &Scope<'a>,
+    context: &Context<'a>,
+    environment: &mut Environment,
 ) -> Result<ScopeExecutionResult, String> {
     let mut accumulated_content = String::new();
 
@@ -42,17 +94,27 @@ pub(crate) async fn execute_scope<'a>(
                     match iterable_value {
                         Value::Array(arr) => {
                             for item in arr {
-                                let mut loop_environment = environment.clone();
-                                loop_environment.insert(identifier.name.to_string(), item.clone());
-                                match Box::pin(execute_scope(body, context, &mut loop_environment)).await? {
-                                    ScopeExecutionResult::Normal(content) => accumulated_content.push_str(&content),
-                                    ScopeExecutionResult::Return(value) => return Ok(ScopeExecutionResult::Return(value)),
+                                environment.push_scope();
+                                environment.insert(identifier.name.to_string(), item);
+                                let result = Box::pin(execute_scope(body, context, environment)).await;
+                                environment.pop_scope();
+                                match result? {
+                                    ScopeExecutionResult::Normal(content) => {
+                                        accumulated_content.push_str(&content)
+                                    }
+                                    ScopeExecutionResult::Return(value) => {
+                                        return Ok(ScopeExecutionResult::Return(value))
+                                    }
                                     ScopeExecutionResult::Break => break,
                                     ScopeExecutionResult::Continue => continue,
                                 }
                             }
                         }
-                        _ => return Err(format!("for loops can only iterate over arrays, {iterable_value:?} is not an array")),
+                        _ => {
+                            return Err(format!(
+                                "for loops can only iterate over arrays, {iterable_value:?} is not an array"
+                            ))
+                        }
                     }
                 }
                 Statement::If {
@@ -109,35 +171,24 @@ async fn execute_if_statement<'a>(
     condition: &Expression<'a>,
     then_block: &Scope<'a>,
     else_block: &Option<Scope<'a>>,
-    else_if_blocks: &Vec<(Expression<'a>, Scope<'a>)>,
+    else_if_blocks: &[(Expression<'a>, Scope<'a>)],
     context: &Context<'a>,
-    environment: &mut HashMap<String, Value>,
+    environment: &mut Environment,
 ) -> Result<ScopeExecutionResult, String> {
-    let combined_data: Data = (context, environment);
-
-    let condition_value = evaluate_expression(condition, combined_data).await?;
+    let condition_value = evaluate_expression(condition, (context, environment)).await?;
     if value_to_bool(condition_value) {
-        let mut then_environment = HashMap::new();
-        Box::pin(execute_scope(then_block, context, &mut then_environment)).await
+        execute_child_scope(then_block, context, environment).await
     } else {
         for (condition, block) in else_if_blocks {
-            let else_if_condition_value = evaluate_expression(condition, combined_data).await?;
-            if let Value::Bool(else_if_condition) = else_if_condition_value {
-                if else_if_condition {
-                    let mut else_if_environment = HashMap::new();
-                    return Box::pin(execute_scope(block, context, &mut else_if_environment)).await;
-                }
-            } else {
-                return Err(format!(
-                    "Else if condition must be a boolean, but got {:?}",
-                    else_if_condition_value
-                ));
+            let else_if_condition_value =
+                evaluate_expression(condition, (context, environment)).await?;
+            if value_to_bool(else_if_condition_value) {
+                return execute_child_scope(block, context, environment).await;
             }
         }
 
         if let Some(else_branch) = else_block {
-            let mut else_environment = HashMap::new();
-            Box::pin(execute_scope(else_branch, context, &mut else_environment)).await
+            execute_child_scope(else_branch, context, environment).await
         } else {
             Ok(ScopeExecutionResult::Normal(String::new()))
         }

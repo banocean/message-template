@@ -1,10 +1,9 @@
 use crate::lexer::iterate::Lexer;
 use crate::parser::ast::Scope;
 use crate::parser::iterate::Parser;
-use crate::runtime::scope::{execute_scope, ScopeExecutionResult};
+use crate::runtime::scope::{execute_scope, Environment, ScopeExecutionResult};
 use crate::runtime::value::Value;
 use crate::Context;
-use std::collections::HashMap;
 
 #[derive(PartialEq, Clone, Debug)]
 pub enum ExecutionResult {
@@ -32,7 +31,7 @@ pub async fn run_ast<'a>(
         None => &Context::new(),
     };
 
-    let mut environment = HashMap::new();
+    let mut environment = Environment::new();
     Ok(match execute_scope(ast, context, &mut environment).await? {
         ScopeExecutionResult::Normal(output) => ExecutionResult::Template(output),
         ScopeExecutionResult::Return(Some(value)) => ExecutionResult::Value(value),

@@ -6,11 +6,11 @@ use crate::parser::ast::{
     UnaryOperator,
 };
 use crate::runtime::expression::binary::evaluate_binary;
+use crate::runtime::scope::Environment;
 use crate::runtime::value::Value;
 use crate::Context;
-use std::collections::HashMap;
 
-pub type Data<'a> = (&'a Context<'a>, &'a HashMap<String, Value>);
+pub type Data<'a> = (&'a Context<'a>, &'a Environment);
 
 fn literal_to_value(literal: &Literal) -> Value {
     match literal {
@@ -22,9 +22,9 @@ fn literal_to_value(literal: &Literal) -> Value {
 }
 
 fn get_variable(identifier: &Identifier, (context, environment): Data) -> Option<Value> {
-    context
+    environment
         .get(identifier.name)
-        .or_else(|| environment.get(identifier.name))
+        .or_else(|| context.get(identifier.name))
         .cloned()
 }
 
