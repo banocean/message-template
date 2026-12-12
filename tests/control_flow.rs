@@ -357,10 +357,12 @@ async fn test_e2e_assign_outer_variable_from_nested_scopes() {
     let loop_sum = "{{ let sum = 0 }}{{ for n in numbers }}{{ sum = sum + n }}{{ end }}{{ sum }}";
     assert_eq!(run_as_text(loop_sum, Some(&context)).await, "10");
 
-    let if_assign = "{{ let status = \"init\" }}{{ if true }}{{ status = \"updated\" }}{{ end }}{{ status }}";
+    let if_assign =
+        "{{ let status = \"init\" }}{{ if true }}{{ status = \"updated\" }}{{ end }}{{ status }}";
     assert_eq!(run_as_text(if_assign, None).await, "updated");
 
-    let shadowed_assign = "{{ let x = 1 }}{{ if true }}{{ let x = 2 }}{{ x = 3 }}{{ x }} | {{ end }}{{ x }}";
+    let shadowed_assign =
+        "{{ let x = 1 }}{{ if true }}{{ let x = 2 }}{{ x = 3 }}{{ x }} | {{ end }}{{ x }}";
     assert_eq!(run_as_text(shadowed_assign, None).await, "3 | 1");
 
     let out_of_scope = run(

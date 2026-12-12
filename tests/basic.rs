@@ -101,7 +101,10 @@ async fn test_e2e_assign_existing_variable() {
 async fn test_e2e_assign_undefined_variable_error() {
     let result = run("{{ x = 10 }}", None).await;
     assert!(result.is_err());
-    assert_eq!(result.unwrap_err(), "Cannot assign to undefined variable: x");
+    assert_eq!(
+        result.unwrap_err(),
+        "Cannot assign to undefined variable: x"
+    );
 }
 
 #[tokio::test]
