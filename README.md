@@ -19,7 +19,7 @@ A simple templating language for rust.
 Add `message-template` to your `Cargo.toml`:
 
 ```toml
-message-template = "0.1"
+message-template = "0.2.0"
 ```
 
 ### Basic Example
