@@ -1,6 +1,6 @@
 [package]
 name = "message-template"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 description = "A simple templating language for generating short messages, with support for all the necessary statements and expressions."
@@ -12,8 +12,8 @@ homepage = "https://github.com/banocean/message-template"
 serde = ["serde_json", "dep:serde"]
 
 [dependencies]
-serde_json = { optional = true, version = "1.0.151" }
-serde = { optional = true, version = "1.0.229", features = ["derive"] }
+serde_json = { optional = true, version = "1.0.157" }
+serde = { optional = true, version = "1.0.230", features = ["derive"] }
 
 [dev-dependencies]
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread"] }
