@@ -1,7 +1,7 @@
 [package]
 name = "message-template"
 version = "0.1.1"
-edition = "2021"
+edition = "2024"
 
 description = "A simple templating language for generating short messages, with support for all the necessary statements and expressions."
 license = "MIT"

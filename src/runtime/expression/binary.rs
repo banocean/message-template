@@ -1,5 +1,5 @@
 use crate::parser::ast::{BinaryExpression, BinaryOperator};
-use crate::runtime::expression::{evaluate_expression, value_to_bool, Data};
+use crate::runtime::expression::{Data, evaluate_expression, value_to_bool};
 use crate::runtime::value::Value;
 
 pub async fn evaluate_binary<'a>(

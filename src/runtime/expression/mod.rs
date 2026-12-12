@@ -1,5 +1,6 @@
 mod binary;
 
+use crate::Context;
 use crate::ast::FunctionCall;
 use crate::parser::ast::{
     Expression, Identifier, IndexExpression, Literal, MemberAccessExpression, UnaryExpression,
@@ -8,7 +9,6 @@ use crate::parser::ast::{
 use crate::runtime::expression::binary::evaluate_binary;
 use crate::runtime::scope::Environment;
 use crate::runtime::value::Value;
-use crate::Context;
 
 pub type Data<'a> = (&'a Context<'a>, &'a Environment);
 

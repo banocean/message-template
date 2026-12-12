@@ -1,7 +1,7 @@
+use crate::Context;
 use crate::parser::ast::{Expression, ProgramFlow, Scope, Statement};
 use crate::runtime::expression::{evaluate_expression, value_to_bool};
 use crate::runtime::value::Value;
-use crate::Context;
 use std::collections::HashMap;
 
 #[derive(Debug)]
@@ -124,14 +124,15 @@ pub(crate) async fn execute_scope<'a>(
                             for item in arr {
                                 environment.push_scope();
                                 environment.insert(identifier.name.to_string(), item);
-                                let result = Box::pin(execute_scope(body, context, environment)).await;
+                                let result =
+                                    Box::pin(execute_scope(body, context, environment)).await;
                                 environment.pop_scope();
                                 match result? {
                                     ScopeExecutionResult::Normal(content) => {
                                         accumulated_content.push_str(&content)
                                     }
                                     ScopeExecutionResult::Return(value) => {
-                                        return Ok(ScopeExecutionResult::Return(value))
+                                        return Ok(ScopeExecutionResult::Return(value));
                                     }
                                     ScopeExecutionResult::Break => break,
                                     ScopeExecutionResult::Continue => continue,
@@ -141,7 +142,7 @@ pub(crate) async fn execute_scope<'a>(
                         _ => {
                             return Err(format!(
                                 "for loops can only iterate over arrays, {iterable_value:?} is not an array"
-                            ))
+                            ));
                         }
                     }
                 }
@@ -165,11 +166,11 @@ pub(crate) async fn execute_scope<'a>(
                             accumulated_content.push_str(&content)
                         }
                         ScopeExecutionResult::Return(value) => {
-                            return Ok(ScopeExecutionResult::Return(value))
+                            return Ok(ScopeExecutionResult::Return(value));
                         }
                         ScopeExecutionResult::Break => return Ok(ScopeExecutionResult::Break),
                         ScopeExecutionResult::Continue => {
-                            return Ok(ScopeExecutionResult::Continue)
+                            return Ok(ScopeExecutionResult::Continue);
                         }
                     }
                 }

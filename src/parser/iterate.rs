@@ -40,13 +40,13 @@ impl<'a> Parser<'a> {
             match flow? {
                 Enable::Continue(flow) => program_flow.push(flow),
                 Enable::End(ScopeEnding::End) => {
-                    return Ok((Scope(program_flow), ScopeEnding::End))
+                    return Ok((Scope(program_flow), ScopeEnding::End));
                 }
                 Enable::End(ScopeEnding::Else) => {
-                    return Ok((Scope(program_flow), ScopeEnding::Else))
+                    return Ok((Scope(program_flow), ScopeEnding::Else));
                 }
                 Enable::End(ScopeEnding::ElseIf(statement)) => {
-                    return Ok((Scope(program_flow), ScopeEnding::ElseIf(statement.clone())))
+                    return Ok((Scope(program_flow), ScopeEnding::ElseIf(statement.clone())));
                 }
                 _ => break,
             }
@@ -108,7 +108,7 @@ impl<'a> Parser<'a> {
                         return Err(GeneralError::Parser(
                             "Unexpected end of input after else statement has been opened"
                                 .to_string(),
-                        ))
+                        ));
                     }
                 };
 
@@ -142,7 +142,7 @@ impl<'a> Parser<'a> {
                 return Err(GeneralError::Parser(format!(
                     "Unexpected token at start of statement: {:?}",
                     self.peek_token_type()?
-                )))
+                )));
             }
         }))
     }

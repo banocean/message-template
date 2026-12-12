@@ -1,9 +1,9 @@
+use crate::Context;
 use crate::lexer::iterate::Lexer;
 use crate::parser::ast::Scope;
 use crate::parser::iterate::Parser;
-use crate::runtime::scope::{execute_scope, Environment, ScopeExecutionResult};
+use crate::runtime::scope::{Environment, ScopeExecutionResult, execute_scope};
 use crate::runtime::value::Value;
-use crate::Context;
 
 #[derive(PartialEq, Clone, Debug)]
 pub enum ExecutionResult {

@@ -220,9 +220,11 @@ async fn test_e2e_shadowing_outer_let_and_context_without_leaking() {
     )
     .await;
     assert!(leaked_else_if.is_err());
-    assert!(leaked_else_if
-        .unwrap_err()
-        .contains("Undefined variable: inner"));
+    assert!(
+        leaked_else_if
+            .unwrap_err()
+            .contains("Undefined variable: inner")
+    );
 
     let leaked_else = run(
         "{{ if false }}{{ else }}{{ let inner = 1 }}{{ end }}{{ inner }}",
@@ -230,9 +232,11 @@ async fn test_e2e_shadowing_outer_let_and_context_without_leaking() {
     )
     .await;
     assert!(leaked_else.is_err());
-    assert!(leaked_else
-        .unwrap_err()
-        .contains("Undefined variable: inner"));
+    assert!(
+        leaked_else
+            .unwrap_err()
+            .contains("Undefined variable: inner")
+    );
 
     let leaked_for = run(
         "{{ for item in items }}{{ let inner = item }}{{ end }}{{ inner }}",
@@ -240,9 +244,11 @@ async fn test_e2e_shadowing_outer_let_and_context_without_leaking() {
     )
     .await;
     assert!(leaked_for.is_err());
-    assert!(leaked_for
-        .unwrap_err()
-        .contains("Undefined variable: inner"));
+    assert!(
+        leaked_for
+            .unwrap_err()
+            .contains("Undefined variable: inner")
+    );
 
     let leaked_for_var = run(
         "{{ for item in items }}{{ item }}{{ end }}{{ item }}",
@@ -250,9 +256,11 @@ async fn test_e2e_shadowing_outer_let_and_context_without_leaking() {
     )
     .await;
     assert!(leaked_for_var.is_err());
-    assert!(leaked_for_var
-        .unwrap_err()
-        .contains("Undefined variable: item"));
+    assert!(
+        leaked_for_var
+            .unwrap_err()
+            .contains("Undefined variable: item")
+    );
 }
 
 #[tokio::test]
@@ -326,9 +334,11 @@ async fn test_e2e_scope_unwinds_on_early_exit_and_error() {
     )
     .await;
     assert!(err_if.is_err());
-    assert!(err_if
-        .unwrap_err()
-        .contains("Undefined variable: missingVar"));
+    assert!(
+        err_if
+            .unwrap_err()
+            .contains("Undefined variable: missingVar")
+    );
 
     let err_for = run(
         "{{ for i in items }}{{ let a = i }}{{ missingVar }}{{ end }}",
@@ -336,9 +346,11 @@ async fn test_e2e_scope_unwinds_on_early_exit_and_error() {
     )
     .await;
     assert!(err_for.is_err());
-    assert!(err_for
-        .unwrap_err()
-        .contains("Undefined variable: missingVar"));
+    assert!(
+        err_for
+            .unwrap_err()
+            .contains("Undefined variable: missingVar")
+    );
 }
 
 #[tokio::test]
