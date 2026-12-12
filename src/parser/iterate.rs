@@ -137,7 +137,7 @@ impl<'a> Parser<'a> {
             | TokenType::Bool
             | TokenType::LeftBracket
             | TokenType::Not
-            | TokenType::Subtraction => self.parse_display_statement()?,
+            | TokenType::Subtraction => self.parse_display_or_assign_statement()?,
             _ => {
                 return Err(GeneralError::Parser(format!(
                     "Unexpected token at start of statement: {:?}",
@@ -234,8 +234,25 @@ impl<'a> Parser<'a> {
         Ok(Statement::Continue)
     }
 
-    fn parse_display_statement(&mut self) -> Result<Statement<'a>, GeneralError> {
+    fn parse_display_or_assign_statement(&mut self) -> Result<Statement<'a>, GeneralError> {
+        let started_with_ident = self.peek_token_type()? == TokenType::Ident;
         let expression = self.parse_expression()?;
+        if self.peek_token_type() == Ok(TokenType::Assign) {
+            if started_with_ident {
+                if let Expression::Identifier(identifier) = expression {
+                    self.consume_token(TokenType::Assign)?;
+                    let value_expression = self.parse_expression()?;
+                    self.consume_token(TokenType::CodeBlockClose)?;
+                    return Ok(Statement::Assign {
+                        identifier,
+                        expression: value_expression,
+                    });
+                }
+            }
+            return Err(GeneralError::Parser(
+                "Invalid assignment target: expected an identifier".to_string(),
+            ));
+        }
         self.consume_token(TokenType::CodeBlockClose)?;
         Ok(Statement::Display(expression))
     }

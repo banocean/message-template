@@ -340,3 +340,48 @@ async fn test_e2e_scope_unwinds_on_early_exit_and_error() {
         .unwrap_err()
         .contains("Undefined variable: missingVar"));
 }
+
+#[tokio::test]
+async fn test_e2e_assign_outer_variable_from_nested_scopes() {
+    let mut context = Context::new();
+    context.insert_value(
+        "numbers",
+        Value::Array(vec![
+            Value::Integer(1),
+            Value::Integer(2),
+            Value::Integer(3),
+            Value::Integer(4),
+        ]),
+    );
+
+    let loop_sum = "{{ let sum = 0 }}{{ for n in numbers }}{{ sum = sum + n }}{{ end }}{{ sum }}";
+    assert_eq!(run_as_text(loop_sum, Some(&context)).await, "10");
+
+    let if_assign = "{{ let status = \"init\" }}{{ if true }}{{ status = \"updated\" }}{{ end }}{{ status }}";
+    assert_eq!(run_as_text(if_assign, None).await, "updated");
+
+    let shadowed_assign = "{{ let x = 1 }}{{ if true }}{{ let x = 2 }}{{ x = 3 }}{{ x }} | {{ end }}{{ x }}";
+    assert_eq!(run_as_text(shadowed_assign, None).await, "3 | 1");
+
+    let out_of_scope = run(
+        "{{ if true }}{{ let inner = 1 }}{{ end }}{{ inner = 2 }}",
+        None,
+    )
+    .await;
+    assert!(out_of_scope.is_err());
+    assert_eq!(
+        out_of_scope.unwrap_err(),
+        "Cannot assign to undefined variable: inner"
+    );
+
+    let context_in_loop = run(
+        "{{ for n in numbers }}{{ numbers = n }}{{ end }}",
+        Some(&context),
+    )
+    .await;
+    assert!(context_in_loop.is_err());
+    assert_eq!(
+        context_in_loop.unwrap_err(),
+        "Cannot assign to context variable: numbers"
+    );
+}

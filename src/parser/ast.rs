@@ -10,6 +10,10 @@ pub enum Statement<'a> {
         identifier: Identifier<'a>,
         expression: Expression<'a>,
     },
+    Assign {
+        identifier: Identifier<'a>,
+        expression: Expression<'a>,
+    },
     For {
         identifier: Identifier<'a>,
         iterable: Expression<'a>,

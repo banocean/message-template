@@ -254,3 +254,21 @@ fn test_parse_negative_number() {
     ))]);
     assert_eq!(parse_program(input).unwrap(), expected_scope);
 }
+
+#[test]
+fn test_parse_assign_statement() {
+    let input = "{{ x = 42 }}";
+    let expected_scope = Scope(vec![ProgramFlow::Statement(Statement::Assign {
+        identifier: Identifier { name: "x" },
+        expression: Expression::Literal(Literal::Integer(42)),
+    })]);
+    assert_eq!(parse_program(input).unwrap(), expected_scope);
+}
+
+#[test]
+fn test_parse_invalid_assign_targets() {
+    assert!(parse_program("{{ 1 = 2 }}").is_err());
+    assert!(parse_program("{{ (x) = 2 }}").is_err());
+    assert!(parse_program("{{ obj.prop = 2 }}").is_err());
+    assert!(parse_program("{{ arr[0] = 2 }}").is_err());
+}

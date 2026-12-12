@@ -43,6 +43,16 @@ impl Environment {
     pub(crate) fn get(&self, name: &str) -> Option<&Value> {
         self.scopes.iter().rev().find_map(|scope| scope.get(name))
     }
+
+    pub(crate) fn assign(&mut self, name: &str, value: Value) -> bool {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                *slot = value;
+                return true;
+            }
+        }
+        false
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -83,6 +93,24 @@ pub(crate) async fn execute_scope<'a>(
                 } => {
                     let value = evaluate_expression(expression, (context, environment)).await?;
                     environment.insert(identifier.name.to_string(), value);
+                }
+                Statement::Assign {
+                    identifier,
+                    expression,
+                } => {
+                    let value = evaluate_expression(expression, (context, environment)).await?;
+                    if !environment.assign(identifier.name, value) {
+                        if context.get(identifier.name).is_some() {
+                            return Err(format!(
+                                "Cannot assign to context variable: {}",
+                                identifier.name
+                            ));
+                        }
+                        return Err(format!(
+                            "Cannot assign to undefined variable: {}",
+                            identifier.name
+                        ));
+                    }
                 }
                 Statement::For {
                     identifier,

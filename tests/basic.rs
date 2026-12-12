@@ -76,3 +76,51 @@ async fn test_e2e_empty_template() {
     let result = run("", None).await.unwrap();
     assert_eq!(result, ExecutionResult::Template("".to_string()));
 }
+
+#[test]
+fn test_async_futures_are_send() {
+    fn assert_send<T: Send>(_: T) {}
+
+    let scope = ast::Scope(vec![]);
+    let context = Context::new();
+
+    assert_send(run("hello", Some(&context)));
+    assert_send(run_as_text("hello", Some(&context)));
+    assert_send(run_ast(&scope, Some(&context)));
+    assert_send(run_ast_as_text(&scope, Some(&context)));
+}
+
+#[tokio::test]
+async fn test_e2e_assign_existing_variable() {
+    let template = "{{ let x = 5 }}{{ x = x + 10 }}{{ x }}";
+    let result = run_as_text(template, None).await;
+    assert_eq!(result, "15");
+}
+
+#[tokio::test]
+async fn test_e2e_assign_undefined_variable_error() {
+    let result = run("{{ x = 10 }}", None).await;
+    assert!(result.is_err());
+    assert_eq!(result.unwrap_err(), "Cannot assign to undefined variable: x");
+}
+
+#[tokio::test]
+async fn test_e2e_assign_context_variable_error() {
+    let mut context = Context::new();
+    context.insert_value("x", Value::Integer(10));
+
+    let result = run("{{ x = 20 }}", Some(&context)).await;
+    assert!(result.is_err());
+    assert_eq!(result.unwrap_err(), "Cannot assign to context variable: x");
+}
+
+#[tokio::test]
+async fn test_e2e_assign_shadowed_context_variable() {
+    let mut context = Context::new();
+    context.insert_value("x", Value::Integer(10));
+
+    let template = "{{ let x = 1 }}{{ x = 2 }}{{ x }}";
+    let result = run_as_text(template, Some(&context)).await;
+    assert_eq!(result, "2");
+    assert_eq!(context.get("x"), Some(&Value::Integer(10)));
+}
