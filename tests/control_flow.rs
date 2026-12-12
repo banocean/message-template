@@ -135,3 +135,208 @@ async fn test_e2e_for_loop_non_array_error() {
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("can only iterate over arrays"));
 }
+
+#[tokio::test]
+async fn test_e2e_for_loop_variable_in_if_else_if_else() {
+    let leaderboard = Value::Array(vec![
+        Value::Object(std::collections::HashMap::from([
+            ("place".to_string(), Value::Integer(1)),
+            ("score".to_string(), Value::Integer(100)),
+        ])),
+        Value::Object(std::collections::HashMap::from([
+            ("place".to_string(), Value::Integer(2)),
+            ("score".to_string(), Value::Integer(80)),
+        ])),
+        Value::Object(std::collections::HashMap::from([
+            ("place".to_string(), Value::Integer(3)),
+            ("score".to_string(), Value::Integer(60)),
+        ])),
+    ]);
+
+    let mut context = Context::new();
+    context.insert_value("leaderboard", leaderboard);
+    context.insert_value("userPosition", Value::Integer(2));
+
+    let template = "{{ for rank in leaderboard }}{{ if rank.place < userPosition }}above:{{ rank.score }}; {{ else if rank.place == userPosition }}user:{{ rank.score }}; {{ else }}below:{{ rank.score }}; {{ end }}{{ end }}";
+    let result = run_as_text(template, Some(&context)).await;
+    assert_eq!(result, "above:100; user:80; below:60; ");
+}
+
+#[tokio::test]
+async fn test_e2e_outer_let_in_nested_if_and_for() {
+    let mut context = Context::new();
+    context.insert_value(
+        "rows",
+        Value::Array(vec![Value::Integer(1), Value::Integer(2)]),
+    );
+    context.insert_value(
+        "cols",
+        Value::Array(vec![
+            Value::String("a".to_string()),
+            Value::String("b".to_string()),
+        ]),
+    );
+
+    let template = "{{ let prefix = \"P\" }}{{ if true }}{{ for r in rows }}{{ if r == 1 }}{{ for c in cols }}{{ prefix }}--{{ r }}{{ c }}; {{ end }}{{ else }}{{ for c in cols }}{{ prefix }}++{{ r }}{{ c }}; {{ end }}{{ end }}{{ end }}{{ end }}";
+    let result = run_as_text(template, Some(&context)).await;
+    assert_eq!(result, "P--1a; P--1b; P++2a; P++2b; ");
+}
+
+#[tokio::test]
+async fn test_e2e_shadowing_outer_let_and_context_without_leaking() {
+    let mut context = Context::new();
+    context.insert_value("x", Value::String("ctx_x".to_string()));
+    context.insert_value("y", Value::String("ctx_y".to_string()));
+    context.insert_value(
+        "items",
+        Value::Array(vec![
+            Value::String("iter1".to_string()),
+            Value::String("iter2".to_string()),
+        ]),
+    );
+
+    let template = concat!(
+        "{{ let x = \"outer_x\" }}",
+        "{{ x }}, {{ y }} | ",
+        "{{ if true }}{{ let x = \"if_x\" }}{{ let y = \"if_y\" }}{{ x }}, {{ y }}{{ end }} | ",
+        "{{ if false }}{{ else if true }}{{ let x = \"elif_x\" }}{{ let y = \"elif_y\" }}{{ x }}, {{ y }}{{ end }} | ",
+        "{{ if false }}{{ else }}{{ let x = \"else_x\" }}{{ let y = \"else_y\" }}{{ x }}, {{ y }}{{ end }} | ",
+        "{{ for x in items }}{{ for y in items }}{{ x }}::{{ y }}; {{ end }}{{ end }} | ",
+        "{{ x }}, {{ y }}"
+    );
+    let result = run_as_text(template, Some(&context)).await;
+    assert_eq!(
+        result,
+        "outer_x, ctx_y | if_x, if_y | elif_x, elif_y | else_x, else_y | iter1::iter1; iter1::iter2; iter2::iter1; iter2::iter2;  | outer_x, ctx_y"
+    );
+
+    let leaked_if = run("{{ if true }}{{ let inner = 1 }}{{ end }}{{ inner }}", None).await;
+    assert!(leaked_if.is_err());
+    assert!(leaked_if.unwrap_err().contains("Undefined variable: inner"));
+
+    let leaked_else_if = run(
+        "{{ if false }}{{ else if true }}{{ let inner = 1 }}{{ end }}{{ inner }}",
+        None,
+    )
+    .await;
+    assert!(leaked_else_if.is_err());
+    assert!(leaked_else_if
+        .unwrap_err()
+        .contains("Undefined variable: inner"));
+
+    let leaked_else = run(
+        "{{ if false }}{{ else }}{{ let inner = 1 }}{{ end }}{{ inner }}",
+        None,
+    )
+    .await;
+    assert!(leaked_else.is_err());
+    assert!(leaked_else
+        .unwrap_err()
+        .contains("Undefined variable: inner"));
+
+    let leaked_for = run(
+        "{{ for item in items }}{{ let inner = item }}{{ end }}{{ inner }}",
+        Some(&context),
+    )
+    .await;
+    assert!(leaked_for.is_err());
+    assert!(leaked_for
+        .unwrap_err()
+        .contains("Undefined variable: inner"));
+
+    let leaked_for_var = run(
+        "{{ for item in items }}{{ item }}{{ end }}{{ item }}",
+        Some(&context),
+    )
+    .await;
+    assert!(leaked_for_var.is_err());
+    assert!(leaked_for_var
+        .unwrap_err()
+        .contains("Undefined variable: item"));
+}
+
+#[tokio::test]
+async fn test_e2e_else_if_truthy_falsy_conditions() {
+    let mut context = Context::new();
+    context.insert_value("nullVal", Value::Null);
+    context.insert_value("zeroInt", Value::Integer(0));
+    context.insert_value("zeroFloat", Value::Float(0.0));
+    context.insert_value("nonzeroInt", Value::Integer(42));
+    context.insert_value("nonzeroFloat", Value::Float(1.5));
+    context.insert_value("text", Value::String("hello".to_string()));
+
+    let template1 = "{{ if false }}if{{ else if nullVal }}null{{ else if zeroInt }}zeroi{{ else if zeroFloat }}zerof{{ else if text }}str:{{ text }}{{ else }}else{{ end }}";
+    assert_eq!(run_as_text(template1, Some(&context)).await, "str:hello");
+
+    let template2 =
+        "{{ if nullVal }}if{{ else if nonzeroInt }}int:{{ nonzeroInt }}{{ else }}else{{ end }}";
+    assert_eq!(run_as_text(template2, Some(&context)).await, "int:42");
+
+    let template3 = "{{ if zeroInt }}if{{ else if nonzeroFloat }}float:{{ nonzeroFloat }}{{ else }}else{{ end }}";
+    assert_eq!(run_as_text(template3, Some(&context)).await, "float:1.5");
+
+    let template4 = "{{ if zeroInt }}if{{ else if nullVal }}null{{ else if zeroFloat }}zerof{{ else }}fallback{{ end }}";
+    assert_eq!(run_as_text(template4, Some(&context)).await, "fallback");
+}
+
+#[tokio::test]
+async fn test_e2e_scope_unwinds_on_early_exit_and_error() {
+    let mut context = Context::new();
+    context.insert_value(
+        "items",
+        Value::Array(vec![Value::Integer(1), Value::Integer(2)]),
+    );
+
+    let break_shadow = "{{ let a = \"outer\" }}{{ for i in items }}{{ if true }}{{ let a = i }}{{ break }}{{ end }}{{ end }}{{ a }}";
+    assert_eq!(run_as_text(break_shadow, Some(&context)).await, "outer");
+
+    let break_leak = run(
+        "{{ for i in items }}{{ if true }}{{ let a = i }}{{ break }}{{ end }}{{ end }}{{ a }}",
+        Some(&context),
+    )
+    .await;
+    assert!(break_leak.is_err());
+    assert!(break_leak.unwrap_err().contains("Undefined variable: a"));
+
+    let continue_shadow = "{{ let a = \"outer\" }}{{ for i in items }}{{ if i == 1 }}{{ let a = \"inner\" }}{{ continue }}{{ end }}{{ a }}::{{ i }}{{ end }} | {{ a }}";
+    assert_eq!(
+        run_as_text(continue_shadow, Some(&context)).await,
+        "outer::2 | outer"
+    );
+
+    let continue_leak = run(
+        "{{ for i in items }}{{ if i == 1 }}{{ let a = \"inner\" }}{{ continue }}{{ end }}{{ a }}{{ end }}",
+        Some(&context),
+    )
+    .await;
+    assert!(continue_leak.is_err());
+    assert!(continue_leak.unwrap_err().contains("Undefined variable: a"));
+
+    let return_inner = run(
+        "{{ if true }}{{ let a = 1 }}{{ return a }}{{ end }}",
+        Some(&context),
+    )
+    .await
+    .unwrap();
+    assert_eq!(return_inner, ExecutionResult::Value(Value::Integer(1)));
+
+    let err_if = run(
+        "{{ if true }}{{ let a = 1 }}{{ missingVar }}{{ end }}",
+        Some(&context),
+    )
+    .await;
+    assert!(err_if.is_err());
+    assert!(err_if
+        .unwrap_err()
+        .contains("Undefined variable: missingVar"));
+
+    let err_for = run(
+        "{{ for i in items }}{{ let a = i }}{{ missingVar }}{{ end }}",
+        Some(&context),
+    )
+    .await;
+    assert!(err_for.is_err());
+    assert!(err_for
+        .unwrap_err()
+        .contains("Undefined variable: missingVar"));
+}
