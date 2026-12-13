@@ -335,4 +335,60 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn test_content() {
+        let mut lexer = Lexer::new("{{ a }} {{ b }}");
+        assert_eq!(
+            lexer.try_collect().unwrap(),
+            vec![
+                Token::CodeBlockOpen,
+                Token::Ident("a"),
+                Token::CodeBlockClose,
+                Token::Content(" "),
+                Token::CodeBlockOpen,
+                Token::Ident("b"),
+                Token::CodeBlockClose,
+            ]
+        );
+
+        let mut lexer = Lexer::new("{{ a }}{{ b }}");
+        assert_eq!(
+            lexer.try_collect().unwrap(),
+            vec![
+                Token::CodeBlockOpen,
+                Token::Ident("a"),
+                Token::CodeBlockClose,
+                Token::CodeBlockOpen,
+                Token::Ident("b"),
+                Token::CodeBlockClose,
+            ]
+        );
+
+        let mut lexer = Lexer::new("a{b} {{ c }}");
+        assert_eq!(
+            lexer.try_collect().unwrap(),
+            vec![
+                Token::Content("a{b} "),
+                Token::CodeBlockOpen,
+                Token::Ident("c"),
+                Token::CodeBlockClose,
+            ]
+        );
+
+        let mut lexer = Lexer::new("{a}");
+        assert_eq!(lexer.try_collect().unwrap(), vec![Token::Content("{a}")]);
+
+        let mut lexer = Lexer::new("— {{ \"héllo\" }} 🎉");
+        assert_eq!(
+            lexer.try_collect().unwrap(),
+            vec![
+                Token::Content("— "),
+                Token::CodeBlockOpen,
+                Token::String("héllo"),
+                Token::CodeBlockClose,
+                Token::Content(" 🎉"),
+            ]
+        );
+    }
 }

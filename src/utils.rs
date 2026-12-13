@@ -52,3 +52,21 @@ impl<I: Iterator> Iterator for DoublePeekable<I> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::DoublePeekable;
+
+    #[test]
+    fn test_double_peekable() {
+        let mut iter = DoublePeekable::new(['a', 'b'].into_iter());
+        assert_eq!(iter.peek(), Some(&'a'));
+        assert_eq!(iter.peek2(), Some(&'b'));
+        assert_eq!(iter.peek(), Some(&'a'));
+        assert_eq!(iter.next(), Some('a'));
+        assert_eq!(iter.peek2(), None);
+        assert_eq!(iter.peek(), Some(&'b'));
+        assert_eq!(iter.next(), Some('b'));
+        assert_eq!(iter.next(), None);
+    }
+}
