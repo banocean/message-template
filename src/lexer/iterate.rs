@@ -1,8 +1,7 @@
 use crate::lexer::error::{TokenizationError, TokenizationErrorKind};
 use crate::lexer::tokens::Token;
 use crate::utils::{DoublePeekable, Second};
-use std::iter::Enumerate;
-use std::str::Chars;
+use std::str::CharIndices;
 
 macro_rules! chars_to_tokens {
     (
@@ -62,7 +61,7 @@ macro_rules! parse_or_error {
 
 pub struct Lexer<'a> {
     input_data: &'a str,
-    input: DoublePeekable<Enumerate<Chars<'a>>>,
+    input: DoublePeekable<CharIndices<'a>>,
     is_code_block_open: bool,
 }
 
@@ -70,7 +69,7 @@ impl<'a> Lexer<'a> {
     pub fn new(input: &'a str) -> Self {
         Self {
             input_data: input,
-            input: DoublePeekable::new(input.chars().enumerate()),
+            input: DoublePeekable::new(input.char_indices()),
             is_code_block_open: false,
         }
     }
@@ -103,16 +102,17 @@ impl<'a> Iterator for Lexer<'a> {
         let mut offset = 0usize;
 
         Some(Ok(if !self.is_code_block_open {
-            if char == '{' && self.input.next().second() == Some('{') {
+            if char == '{' && self.look_ahead() == Some('{') {
+                self.input.next();
                 self.is_code_block_open = true;
                 Token::CodeBlockOpen
             } else {
-                offset += 1;
-                while let Some(_) = self.input.next() {
-                    if self.look_ahead() == Some('{') && self.double_look_ahead() == Some('{') {
-                        return Some(Ok(Token::Content(self.get_content(position, offset + 1))));
-                    }
-                    offset += 1;
+                offset += char.len_utf8();
+                while !(self.look_ahead() == Some('{') && self.double_look_ahead() == Some('{')) {
+                    let Some((_, c)) = self.input.next() else {
+                        break;
+                    };
+                    offset += c.len_utf8();
                 }
 
                 Token::Content(self.get_content(position, offset))
@@ -162,11 +162,11 @@ impl<'a> Iterator for Lexer<'a> {
                     return self.next()
                 }
                 'a'..='z' | 'A'..='Z' => {
-                    offset += 1;
+                    offset += char.len_utf8();
                     while let Some(char) = self.look_ahead() {
                         if !char.is_alphanumeric() { break; }
                         self.input.next();
-                        offset += 1;
+                        offset += char.len_utf8();
                     }
 
                     let name = self.get_content(position, offset);
@@ -191,7 +191,7 @@ impl<'a> Iterator for Lexer<'a> {
                         if char == '"' {
                             break;
                         }
-                        offset += 1;
+                        offset += char.len_utf8();
                     }
                     Token::String(self.get_content(position + 1, offset))
                 }

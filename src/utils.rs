@@ -13,29 +13,31 @@ impl<T, U> Second<T> for Option<(U, T)> {
 /// [`Peekable`] but with ability to peek two items ahead
 pub struct DoublePeekable<I: Iterator> {
     iter: Peekable<I>,
-    second_peeked: Option<I::Item>,
+    first_peeked: Option<I::Item>,
 }
 
 impl<I: Iterator> DoublePeekable<I> {
     pub fn new(iter: I) -> Self {
         Self {
             iter: iter.peekable(),
-            second_peeked: None,
+            first_peeked: None,
         }
     }
 
     pub fn peek(&mut self) -> Option<&I::Item> {
-        self.iter.peek()
+        if self.first_peeked.is_some() {
+            self.first_peeked.as_ref()
+        } else {
+            self.iter.peek()
+        }
     }
 
     pub fn peek2(&mut self) -> Option<&I::Item> {
-        if self.second_peeked.is_none() {
-            let temp_peek = self.iter.peek();
-            if temp_peek.is_some() {
-                self.second_peeked = self.iter.next();
-            }
+        if self.first_peeked.is_none() {
+            self.first_peeked = self.iter.next();
         }
-        self.second_peeked.as_ref()
+        self.first_peeked.as_ref()?;
+        self.iter.peek()
     }
 }
 
@@ -43,7 +45,7 @@ impl<I: Iterator> Iterator for DoublePeekable<I> {
     type Item = I::Item;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if let Some(item) = self.second_peeked.take() {
+        if let Some(item) = self.first_peeked.take() {
             Some(item)
         } else {
             self.iter.next()
