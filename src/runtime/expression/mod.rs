@@ -9,6 +9,7 @@ use crate::parser::ast::{
 use crate::runtime::expression::binary::evaluate_binary;
 use crate::runtime::scope::Environment;
 use crate::runtime::value::Value;
+use crate::utils::camel_to_snake;
 
 pub type Data<'a> = (&'a Context<'a>, &'a Environment);
 
@@ -33,16 +34,13 @@ async fn access_object_member<'a>(
     data: Data<'a>,
 ) -> Result<Value, String> {
     let base_value = Box::pin(evaluate_expression(&member_access_expression.base, data)).await?;
+    let name = member_access_expression.member.name;
     match base_value {
         Value::Object(obj) => obj
-            .get(member_access_expression.member.name)
+            .get(name)
+            .or_else(|| camel_to_snake(name).and_then(|snake| obj.get(snake.as_str())))
             .cloned()
-            .ok_or_else(|| {
-                format!(
-                    "There is no property named '{}'",
-                    member_access_expression.member.name
-                )
-            }),
+            .ok_or_else(|| format!("There is no property named '{}'", name)),
         _ => Err("You can only access properties of objects".to_string()),
     }
 }

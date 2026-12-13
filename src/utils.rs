@@ -53,6 +53,27 @@ impl<I: Iterator> Iterator for DoublePeekable<I> {
     }
 }
 
+pub fn camel_to_snake(input: &str) -> Option<String> {
+    if !input.chars().any(|c| c.is_uppercase()) {
+        return None;
+    }
+
+    let mut result = String::with_capacity(input.len() + 4);
+    for (i, c) in input.chars().enumerate() {
+        if c.is_uppercase() {
+            if i > 0 {
+                result.push('_');
+            }
+            for lc in c.to_lowercase() {
+                result.push(lc);
+            }
+        } else {
+            result.push(c);
+        }
+    }
+    Some(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::DoublePeekable;

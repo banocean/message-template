@@ -76,3 +76,19 @@ async fn test_e2e_nested_data_structures() {
     let result = run_as_text(template, Some(&context)).await;
     assert_eq!(result, "First user: Alice, Second user: Bob");
 }
+
+#[tokio::test]
+async fn test_e2e_camel_case_lookup_for_snake_case_keys() {
+    let mut context = Context::new();
+    context.insert_value("moderator_id", Value::Integer(42));
+    context.register_function("get_member", |_| {
+        Ok(Value::Object(HashMap::from([(
+            "display_name".to_string(),
+            Value::String("Alice".to_string()),
+        )])))
+    });
+
+    let template = "{{ getMember().displayName }} {{ moderatorId }}";
+    let result = run_as_text(template, Some(&context)).await;
+    assert_eq!(result, "Alice 42");
+}

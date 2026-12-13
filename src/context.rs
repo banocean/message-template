@@ -1,4 +1,5 @@
 use crate::Value;
+use crate::utils::camel_to_snake;
 #[cfg(feature = "serde")]
 use serde::Serialize;
 #[cfg(feature = "serde")]
@@ -27,7 +28,9 @@ impl<'a> Context<'a> {
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
-        self.data.get(key)
+        self.data
+            .get(key)
+            .or_else(|| camel_to_snake(key).and_then(|snake| self.data.get(snake.as_str())))
     }
 
     pub fn insert_value(&mut self, key: &'a str, value: Value) {
@@ -60,11 +63,13 @@ impl<'a> Context<'a> {
     }
 
     pub async fn call(&self, name: &str, args: Vec<Value>) -> Result<Value, String> {
-        match self
+        let function = self
             .calls
             .get(name)
-            .ok_or_else(|| format!("Function '{}' not found", name))?
-        {
+            .or_else(|| camel_to_snake(name).and_then(|snake| self.calls.get(snake.as_str())))
+            .ok_or_else(|| format!("Function '{}' not found", name))?;
+
+        match function {
             FunctionDefinition::Sync(f) => f(args),
             FunctionDefinition::Async(f) => f(args).await,
         }
